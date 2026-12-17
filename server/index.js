@@ -395,7 +395,25 @@ async function runFunction(name, body, req) {
     case 'getEarningsDashboard': { const earnings=await prisma.referralEarning.findMany({where:{earnerId:uid},orderBy:{createdAt:'desc'}}); const provider=await prisma.serviceProvider.findFirst({where:{userId:uid}}); return {earnings:earnings.map(serialize),provider:serialize(provider),total:earnings.reduce((s,e)=>s+Number(e.amount),0)}; }
     case 'getReferralDashboard': { const refs=await prisma.referral.findMany({where:{referrerId:uid},orderBy:{createdAt:'desc'}}); const earns=await prisma.referralEarning.findMany({where:{earnerId:uid},orderBy:{createdAt:'desc'}}); return {referrals:refs.map(serialize),earnings:earns.map(serialize),total_earnings:earns.reduce((s,e)=>s+Number(e.amount),0)}; }
     case 'getIpLocation': return {city:null,country:null,lat:null,lng:null};
-    case 'sendJobNearbyNotifications': { const job=body.data||body; const providers=await prisma.serviceProvider.findMany({where:{available:true}}); let sent=0; for(const p of providers){ if(p.userId){ sent += await notifyUser(p.userId,'New job nearby',job.title||'A new service request is available','job_match','/jobs'); }} return {sent}; }
+    case 'sendJobNearbyNotifications': {
+      const job=body.data||body;
+      const lat=Number(job.lat ?? job.latitude), lng=Number(job.lng ?? job.longitude);
+      if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180) return {sent:0,reason:'Job location is required for nearby alerts'};
+      const providers=await prisma.serviceProvider.findMany({where:{available:true,userId:{not:null},lat:{not:null},lng:{not:null}}});
+      const radians=(degrees)=>degrees*Math.PI/180;
+      const distanceKm=(aLat,aLng,bLat,bLng)=>{
+        const dLat=radians(bLat-aLat),dLng=radians(bLng-aLng);
+        const h=Math.sin(dLat/2)**2+Math.cos(radians(aLat))*Math.cos(radians(bLat))*Math.sin(dLng/2)**2;
+        return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+      };
+      let sent=0;
+      for(const p of providers){
+        const pLat=Number(p.lat),pLng=Number(p.lng),radius=Number(p.serviceRadiusKm||10);
+        if(!Number.isFinite(pLat)||!Number.isFinite(pLng)||!Number.isFinite(radius)||radius<=0) continue;
+        if(distanceKm(lat,lng,pLat,pLng)<=radius) sent+=await notifyUser(p.userId,'New job nearby',job.title||'A new service request is available','job_match','/jobs');
+      }
+      return {sent};
+    }
     case 'notifyCustomerOfBid': { const job=await prisma.serviceRequest.findUnique({where:{id:body.request_id}}); if(!job?.customerId) return {sent:0}; return {sent:await notifyUser(job.customerId,'New bid on your job',body.provider_name?`${body.provider_name} submitted a bid.`:'A provider submitted a bid.','bid','/jobs')}; }
     case 'getAdminData': { if(req.user.role!=='admin') throw Object.assign(new Error('Admin only'),{status:403}); const [users,providers,jobs,subs,reviews]=await Promise.all([prisma.userProfile.findMany(),prisma.serviceProvider.findMany(),prisma.serviceRequest.findMany(),prisma.subscription.findMany({where:{status:'active'}}),prisma.review.findMany()]); return {users:users.map(serialize),providers:providers.map(serialize),jobs:jobs.map(serialize),subscriptions:subs.map(serialize),reviews:reviews.map(serialize)}; }
     case 'getAdminStats': { if(req.user.role!=='admin') throw Object.assign(new Error('Admin only'),{status:403}); const [users,providers,jobs,online]=await Promise.all([prisma.user.count(),prisma.serviceProvider.count(),prisma.serviceRequest.count(),prisma.userPresence.count({where:{isOnline:true}})]); return {users,providers,jobs,online}; }

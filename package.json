@@ -10,7 +10,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview",
-    "start": "prisma db push --skip-generate && node server/index.js",
+    "start": "node scripts/start-server.mjs",
     "dev:server": "node --watch server/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

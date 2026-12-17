@@ -1,18 +1,21 @@
 services:
   - type: web
     name: neighbourhood-labour-connect
+    branch: main
     runtime: node
     plan: free
     buildCommand: npm install --include=dev --no-audit --no-fund && npm run build && npx prisma generate
-    startCommand: npm start
+    startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: 22.16.0
       - key: DATABASE_URL
         fromDatabase:
-          name: neighbourhood-labour-connect-db
+          name: latielle-market-hub-db
           property: connectionString
+      - key: DATABASE_SCHEMA
+        value: neighbourhood_labour_connect
       - key: JWT_SECRET
         generateValue: true
       - key: APP_NAME
@@ -42,5 +45,5 @@ services:
       - key: INTASEND_WEBHOOK_SECRET
         sync: false
 databases:
-  - name: neighbourhood-labour-connect-db
+  - name: latielle-market-hub-db
     plan: free
