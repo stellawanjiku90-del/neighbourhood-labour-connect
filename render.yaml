@@ -1,10 +1,11 @@
 services:
   - type: web
     name: neighbourhood-labour-connect
+    branch: main
     runtime: node
     plan: free
     buildCommand: npm install --include=dev --no-audit --no-fund && npm run build && npx prisma generate
-    startCommand: npm start
+    startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
