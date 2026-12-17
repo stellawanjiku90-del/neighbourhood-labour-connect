@@ -24,9 +24,8 @@ jobs:
 
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install Android 36 build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.1.0"
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.1.0"
 
       - name: Create Android wrapper project
         shell: bash
